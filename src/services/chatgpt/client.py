@@ -151,13 +151,9 @@ class OpenAIClient:
         Raises:
             OpenAIError: If thread creation fails.
         """
-        # try:
         thread = await self._client.beta.threads.create()
         logger.info(f"Created thread with ID: {thread.id}")
         return thread
-        # except OpenAIError as e:
-        #     logger.error(f"OpenAI Error (create_thread): {e}")
-        #     raise
 
     @openai_error_logger
     async def retrieve_thread(self, thread_id: str) -> Thread:
