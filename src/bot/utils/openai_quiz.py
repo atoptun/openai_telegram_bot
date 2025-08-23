@@ -1,7 +1,9 @@
 import json
+from typing import Optional
 
 from openai import OpenAIError
 
+from bot.resource_loader import load_prompt
 from services import OpenAIClient
 from settings import get_logger
 
@@ -9,12 +11,11 @@ logger = get_logger(__name__)
 
 
 async def ask_quiz_with_retries(
-    assistant_id: str,
-    thread_id: str,
     user_message: str,
     openai_client: OpenAIClient,
-    max_attempts: int = 2
-) -> tuple[str, list[dict]]:
+    max_attempts: int = 2,
+    prev_resp_id: Optional[str] = None,
+) -> tuple[str, list[dict], str]:
     """
     Sends a quiz generation request to the assistant with retry logic for JSON and API errors.
 
@@ -23,6 +24,7 @@ async def ask_quiz_with_retries(
     invalid response formats.
 
     Args:
+        prev_resp_id:
         assistant_id (str): The ID of the assistant to query.
         thread_id (str): The OpenAI thread ID associated with the user session.
         user_message (str): The quiz generation prompt to send.
@@ -36,12 +38,13 @@ async def ask_quiz_with_retries(
     Raises:
         RuntimeError: If all attempts fail due to API errors, invalid JSON, or incorrect data format.
     """
+    prompt = await load_prompt("quiz")
     for attempt in range(1, max_attempts + 1):
         try:
-            response = await openai_client.ask(
-                assistant_id=assistant_id,
-                thread_id=thread_id,
-                user_message=user_message
+            response, resp_id = await openai_client.ask_response(
+                user_message=user_message,
+                instructions=prompt,
+                prev_response_id=prev_resp_id,
             )
         except OpenAIError as e:
             logger.error(f"OpenAI Error on quiz prompt, attempt {attempt}: {e}")
@@ -63,6 +66,6 @@ async def ask_quiz_with_retries(
                 raise RuntimeError("Quiz data is invalid or empty.")
             continue
 
-        return response, quiz_data
+        return response, quiz_data, resp_id
 
     raise RuntimeError("Unknown failure in quiz request.")

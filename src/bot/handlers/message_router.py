@@ -1,6 +1,7 @@
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from bot.handlers.talk_handler import handle_talk_conversation
 from db.enums import SessionMode
 from bot.handlers.gpt_handler import gpt_message_handler
 from bot.handlers.quiz_handler import handle_quiz_answer
@@ -14,6 +15,7 @@ async def message_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
     and forwards the incoming message to the appropriate handler:
     - GPT mode: Sends the message to the GPT message handler.
     - Quiz mode: Sends the message to the quiz answer handler.
+    - Talk mode: Sends the message to the selected person.
     - Otherwise, prompts the user to select an option from the menu.
 
     Args:
@@ -26,11 +28,17 @@ async def message_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     mode = context.user_data.get("mode")
 
-    if mode == SessionMode.GPT.value:
-        await gpt_message_handler(update, context)
-    elif mode == SessionMode.QUIZ.value:
-        await handle_quiz_answer(update, context)
-    else:
-        await update.message.reply_text(
-            "Please select an option from the menu to begin."
-        )
+    match mode:
+        case SessionMode.GPT.value:
+            await gpt_message_handler(update, context)
+        case SessionMode.QUIZ.value:
+            await handle_quiz_answer(update, context)
+        case SessionMode.TALK.value:
+            await handle_talk_conversation(update, context)
+        # TODO: add message in random mode
+        # case SessionMode.RANDOM.value:
+        #     await handle_random_answer(update, context)
+        case _:
+            await update.message.reply_text(
+                "Please select an option from the menu to begin."
+            )

@@ -18,8 +18,8 @@ class AppConfig(BaseSettings):
     Attributes:
         openai_api_key (str): OpenAI API key for accessing the Assistant API.
         tg_bot_api_key (str): Telegram Bot API key from BotFather.
-        ai_assistant_random_facts_id (str): Assistant ID for random fact generation.
-        ai_assistant_fact_spark_id (str): Assistant ID for short GPT answers.
+        # ai_assistant_random_facts_id (str): Assistant ID for random fact generation.
+        # ai_assistant_fact_spark_id (str): Assistant ID for short GPT answers.
 
         openai_model (str): Name of the OpenAI model to use.
         openai_model_temperature (float): Temperature for response creativity.
@@ -37,12 +37,16 @@ class AppConfig(BaseSettings):
 
     openai_api_key: str
     tg_bot_api_key: str
-    ai_assistant_random_facts_id: str
-    ai_assistant_fact_spark_id: str
-    ai_assistant_quiz_master_id: str
+    # ai_assistant_random_facts_id: str
+    # ai_assistant_fact_spark_id: str
+    # ai_assistant_quiz_master_id: str
 
     openai_model: str = "gpt-3.5-turbo"
-    openai_model_temperature: float = 0.8
+    openai_model_temperature: float = 0.4
+
+    openai_model_gpt_mode_temperature: float = 0.4
+    openai_model_random_mode_temperature: float = 0.4
+    openai_model_talk_mode_temperature: float = 0.4
 
     path_to_messages: Path = BASE_DIR / "resources" / "messages"
     path_to_images: Path = BASE_DIR / "resources" / "images"

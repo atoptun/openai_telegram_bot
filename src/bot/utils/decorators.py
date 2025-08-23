@@ -1,8 +1,11 @@
 from functools import wraps
 from telegram import Update, ReplyKeyboardRemove
 from telegram.ext import ContextTypes
-
 from db.enums import SessionMode
+from settings import get_logger
+
+
+logger = get_logger(__name__)
 
 
 def with_clean_keyboard(func):
@@ -37,3 +40,15 @@ def with_clean_keyboard(func):
         return await func(update, context, *args, **kwargs)
 
     return wrapper
+
+
+def async_error_logger(func):
+    @wraps(func)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await func(*args, **kwargs)
+        except Exception as e:
+            logger.error(f"Common Error ({func.__name__}) : {e}")
+            raise
+    return wrapper
+

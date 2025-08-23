@@ -1,7 +1,7 @@
-from src.settings.config import TELEGRAM_BOT_TOKEN, OPENAI_API_TOKEN
+from src.settings.config import config
 
 
 def test_read_config():
-    assert TELEGRAM_BOT_TOKEN is not None
-    assert OPENAI_API_TOKEN is not None
+    assert config.tg_bot_api_key is not None
+    assert config.openai_api_key is not None
 

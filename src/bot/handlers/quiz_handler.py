@@ -1,7 +1,8 @@
 from telegram import Update, ReplyKeyboardRemove
 from telegram.ext import ContextTypes
 
-from bot.keyboards import get_quiz_answer_keyboard
+from bot.keyboards import get_quiz_answer_keyboard, get_menu_buttons
+from bot.resource_loader import load_menu
 from bot.utils.openai_quiz import ask_quiz_with_retries
 from bot.utils.openai_threads import get_or_create_thread_id
 from bot.utils.quiz import (
@@ -14,6 +15,7 @@ from db.enums import SessionMode, MessageRole
 from db.repository import GptThreadRepository
 from services import OpenAIClient
 from settings import config, get_logger
+
 
 logger = get_logger(__name__)
 
@@ -44,35 +46,33 @@ async def handle_quiz_topic_selection(update: Update, context: ContextTypes.DEFA
         return
 
     query = update.callback_query
-    await query.answer()
 
     topic = query.data.replace("quiz_", "")
     tg_user_id = query.from_user.id
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
-    thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
-
-    thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
+    # thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
+    # thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
 
     user_message = (f"Please generate a new unique set of 10 quiz questions on the topic: {topic}."
-                    f" Do not repeat previous questions in this thread.")
+                    f" Do not repeat previous questions in this conversation.")
 
-    await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
+    # await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
+    # assistant_id = config.ai_assistant_quiz_master_id
 
-    assistant_id = config.ai_assistant_quiz_master_id
-
+    prev_resp_id = context.user_data.get(f"quiz_{topic}_prev_resp_id")
     try:
-        quiz_response, quiz_data = await ask_quiz_with_retries(
-            assistant_id=assistant_id,
-            thread_id=thread_id,
+        quiz_response, quiz_data, resp_id = await ask_quiz_with_retries(
             user_message=user_message,
-            openai_client=openai_client
+            openai_client=openai_client,
+            prev_resp_id=prev_resp_id
         )
     except RuntimeError as e:
         logger.error(f"Quiz generation failed for topic '{topic}': {e}")
         await query.edit_message_text(str(e))
         return
 
+    context.user_data[f"quiz_{topic}_prev_resp_id"] = resp_id
     context.user_data["quiz"] = {
         "questions": quiz_data,
         "current": 0,
@@ -87,15 +87,16 @@ async def handle_quiz_topic_selection(update: Update, context: ContextTypes.DEFA
         parse_mode="HTML"
     )
 
+    await query.answer()
     await context.bot.send_message(
         chat_id=query.message.chat.id,
         text="Choose your answer:",
         reply_markup=get_quiz_answer_keyboard(options)
     )
 
-    await thread_repository.add_message(
-        thread_id, role=MessageRole.ASSISTANT.value, content=quiz_response
-    )
+    # await thread_repository.add_message(
+    #     thread_id, role=MessageRole.ASSISTANT.value, content=quiz_response
+    # )
 
 
 async def handle_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -139,9 +140,9 @@ async def handle_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if is_correct:
         quiz_state["score"] += 1
 
-    thread_repo: GptThreadRepository = context.bot_data["thread_repository"]
-    thread_id = await thread_repo.get_thread_id(tg_user_id, SessionMode.QUIZ.value)
-    await store_quiz_interaction(thread_repo, thread_id, user_answer, feedback)
+    # thread_repo: GptThreadRepository = context.bot_data["thread_repository"]
+    # thread_id = await thread_repo.get_thread_id(tg_user_id, SessionMode.QUIZ.value)
+    # await store_quiz_interaction(thread_repo, thread_id, user_answer, feedback)
 
     quiz_state["current"] += 1
     current_idx = quiz_state["current"]
@@ -151,5 +152,6 @@ async def handle_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
         reply_markup = get_quiz_answer_keyboard(next_question["options"])
         await show_next_question(update, feedback, next_question, current_idx + 1, reply_markup)
     else:
-        await show_final_result(update, feedback, quiz_state["score"], len(questions))
+        reply_markup = get_menu_buttons(await load_menu("quiz_final"))
+        await show_final_result(update, feedback, quiz_state["score"], len(questions), reply_markup)
         context.user_data.pop("quiz", None)

@@ -1,0 +1,27 @@
+{
+  "cobain": {
+    "command": "",
+    "name": "Kurt Cobain",
+    "description": "Lead singer of Nirvana \uD83C\uDFB8"
+  },
+  "hawking": {
+    "command": "",
+    "name": "Stephen Hawking",
+    "description": "Physicist \uD83D\uDD2C"
+  },
+  "nietzsche": {
+    "command": "",
+    "name": "Friedrich Nietzsche",
+    "description": "Philosopher \uD83E\uDDE0"
+  },
+  "queen": {
+    "command": "",
+    "name": "Elizabeth II",
+    "description": "Queen of the United Kingdom \uD83D\uDC51"
+  },
+  "tolkien": {
+    "command": "",
+    "name": "J. R. R. Tolkien",
+    "description": "Author of The Lord of the Rings \uD83D\uDCD6"
+  }
+}

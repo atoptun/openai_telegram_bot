@@ -4,7 +4,7 @@ from telegram.ext import ContextTypes
 
 from bot.keyboards import get_menu_buttons
 from bot.message_sender import send_html_message, send_image_bytes, show_menu
-from bot.resource_loader import load_message, load_image, load_menu
+from bot.resource_loader import load_message, load_image, load_menu, load_prompt
 from bot.utils.decorators import with_clean_keyboard
 from bot.utils.openai_threads import get_or_create_thread_id
 from db.enums import SessionMode, MessageRole
@@ -19,6 +19,16 @@ logger = get_logger(__name__)
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Handles the /start command and displays the main menu.
+
+    Args:
+        update (telegram.Update): The incoming update from the Telegram user.
+        context (telegram.ext.ContextTypes.DEFAULT_TYPE): Context object containing bot and user data.
+
+    Raises:
+        openai.OpenAIError: If the assistant fails to respond or run the completion.
+
+    Returns:
+        None
     """
     context.user_data["mode"] = None
 
@@ -26,23 +36,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     image_bytes = await load_image("main")
     menu_commands = await load_menu("main")
 
-    await send_image_bytes(
-        update=update,
-        context=context,
-        image_bytes=image_bytes,
-    )
-
-    await send_html_message(
-        update=update,
-        context=context,
-        text=text,
-    )
-
-    await show_menu(
-        update=update,
-        context=context,
-        commands=menu_commands
-    )
+    await send_image_bytes(update=update, context=context, image_bytes=image_bytes)
+    await send_html_message(update=update, context=context, text=text)
+    await show_menu(update=update, context=context, commands=menu_commands)
+    update.callback_query and await update.callback_query.answer()
 
 
 @with_clean_keyboard
@@ -69,55 +66,51 @@ async def random(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["mode"] = None
 
     intro = await load_message("random")
+    prompt = await load_prompt("random")
     image_bytes = await load_image("random")
     menu_commands = await load_menu("random")
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
-    thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
+    prev_resp_id = context.user_data.get("random_prev_resp_id", None)
+    # thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
 
     tg_user_id = update.effective_user.id
     mode = SessionMode.RANDOM.value
 
-    thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
+    # thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
 
     user_message = "Give me a random interesting technical fact."
-
-    await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
-
-    assistant_id = config.ai_assistant_random_facts_id
+    # await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
+    # assistant_id = config.ai_assistant_random_facts_id
 
     try:
-        reply = await openai_client.ask(
-            assistant_id=assistant_id,
-            thread_id=thread_id,
-            user_message=user_message
+        reply, resp_id = await openai_client.ask_response(
+            user_message=user_message,
+            instructions=prompt,
+            prev_response_id=prev_resp_id,
+            temperature=config.openai_model_random_mode_temperature,
         )
     except OpenAIError as e:
         logger.warning(f"Assistant failed in /random: {e}")
         await update.message.reply_text("Assistant failed to respond. Please try again later.")
+        update.callback_query and await update.callback_query.answer()
         return
 
-    await thread_repository.add_message(thread_id, role=MessageRole.ASSISTANT.value, content=reply)
+    # await thread_repository.add_message(thread_id, role=MessageRole.ASSISTANT.value, content=reply)
+
+    context.user_data["random_prev_resp_id"] = resp_id
 
     combined = f"{intro}\n\n{reply}"
 
-    await send_image_bytes(
-        update=update,
-        context=context,
-        image_bytes=image_bytes,
-    )
-
-    await send_html_message(
-        update=update,
-        context=context,
-        text=combined,
-    )
-
+    await send_image_bytes(update=update, context=context, image_bytes=image_bytes)
+    await send_html_message(update=update, context=context, text=combined)
     await context.bot.send_message(
         chat_id=update.effective_chat.id,
         text="Use the button below to return to the main menu:",
         reply_markup=get_menu_buttons(menu_commands)
     )
+
+    update.callback_query and await update.callback_query.answer()
 
 
 @with_clean_keyboard
@@ -167,7 +160,6 @@ async def quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Side Effects:
         - Sends the quiz welcome image and description.
         - Displays buttons for selecting quiz topics (e.g. Python, JavaScript, Docker).
-        - Resets context.user_data["mode"] to None until a topic is selected.
     """
     intro = await load_message("quiz")
     image_bytes = await load_image("quiz")
@@ -183,3 +175,37 @@ async def quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     context.user_data["mode"] = SessionMode.QUIZ.value
+
+
+async def talk(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Handles the /talk command and prepares the bot for talk mode.
+
+    Sends an introductory message and image for the talk mode and displays a list
+    of people options. This prepares the user to select a person and begin the talk.
+
+    Args:
+        update (telegram.Update): The incoming update from the Telegram user.
+        context (telegram.ext.ContextTypes.DEFAULT_TYPE): Context object containing bot and user data.
+
+    Side Effects:
+        - Sends the talk welcome image and description.
+        - Displays buttons for selecting people.
+    """
+    intro = await load_message("talk")
+    image_bytes = await load_image("talk")
+    talk_people = await load_menu("talk_people")
+
+    menu_commands = {f"talk_{key}": str(value["name"]) for key, value in talk_people.items()}
+
+    await send_image_bytes(update, context, image_bytes)
+    await send_html_message(update, context, intro)
+
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text="<i>List of available personalities:</i> 🧠",
+        parse_mode="HTML",
+        reply_markup=get_menu_buttons(menu_commands)
+    )
+
+    context.user_data["mode"] = SessionMode.TALK.value

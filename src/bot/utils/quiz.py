@@ -1,7 +1,8 @@
-from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
-
+from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardMarkup
 from db.repository import GptThreadRepository
 from db.enums import MessageRole
+from bot.utils.decorators import async_error_logger
+
 
 
 def evaluate_answer(user_answer: str, correct_answer: str) -> tuple[str, bool]:
@@ -21,6 +22,7 @@ def evaluate_answer(user_answer: str, correct_answer: str) -> tuple[str, bool]:
     return feedback, is_correct
 
 
+@async_error_logger
 async def store_quiz_interaction(
         thread_repository: GptThreadRepository,
         thread_id: str,
@@ -40,6 +42,7 @@ async def store_quiz_interaction(
     await thread_repository.add_message(thread_id, MessageRole.ASSISTANT.value, feedback)
 
 
+@async_error_logger
 async def show_next_question(
         update: Update,
         feedback: str,
@@ -63,16 +66,19 @@ async def show_next_question(
     )
 
 
+@async_error_logger
 async def show_final_result(
         update: Update,
         feedback: str,
         score: int,
-        total: int
+        total: int,
+        reply_markup: InlineKeyboardMarkup,
 ) -> None:
     """
     Displays the final score and quiz completion message to the user.
 
     Args:
+        reply_markup:
         update (telegram.Update): Telegram update containing user interaction.
         feedback (str): The feedback message from the final answer.
         score (int): Total number of correct answers by the user.
@@ -80,5 +86,5 @@ async def show_final_result(
     """
     await update.message.reply_html(
         f"{feedback}\n\n🎉 <b>Quiz Complete!</b>\nYour Score: <b>{score}/{total}</b>",
-        reply_markup=ReplyKeyboardRemove()
+        reply_markup=reply_markup
     )
