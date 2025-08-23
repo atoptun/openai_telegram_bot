@@ -230,3 +230,24 @@ async def talk(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=get_menu_buttons(menu_commands)
     )
     context.user_data["mode"] = SessionMode.TALK.value
+
+
+@with_clean_keyboard
+async def image_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Handles the /image_desc command and prepares the bot for talk mode.
+
+    Sends an introductory message and image for the talk mode and displays a list
+    of people options. This prepares the user to select a person and begin the talk.
+
+    Args:
+        update (telegram.Update): The incoming update from the Telegram user.
+        context (telegram.ext.ContextTypes.DEFAULT_TYPE): Context object containing bot and user data.
+    """
+    intro = await load_message("image_desc")
+    image_bytes = await load_image("image_desc1")
+
+    await send_image_bytes(update, context, image_bytes)
+    await send_html_message(update, context, intro)
+
+    context.user_data["mode"] = SessionMode.IMAGE_DESC.value

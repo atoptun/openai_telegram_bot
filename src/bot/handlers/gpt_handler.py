@@ -5,9 +5,7 @@ from telegram.ext import ContextTypes
 from bot.message_sender import send_html_message
 from bot.resource_loader import load_prompt
 from bot.utils.lang import update_prompt_lang
-from bot.utils.openai_threads import get_or_create_thread_id
 from db.enums import SessionMode, MessageRole
-from db.repository import GptThreadRepository
 from services import OpenAIClient
 from settings import config, get_logger
 

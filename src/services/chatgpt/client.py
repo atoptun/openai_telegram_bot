@@ -77,6 +77,46 @@ class OpenAIClient:
         return response.output_text, response.id
 
     @openai_error_logger
+    async def ask_response_image(self,
+                                 image_url: str,
+                                 instructions: str = "You are helpful assistant",
+                                 model: Optional[str] = "gpt-4.1",
+                                 ) -> Tuple[str, str]:
+        """
+        Start new conversation with assistant. Or continue the conversation with assistant using previous response ID.
+
+        Args:
+            image_url: image url or BASE64 data
+            instructions: instructions to role
+            model: model name to use for assistant responses (e.g. "gpt-3.5-turbo").
+
+        Returns:
+            Tuple[str, str]: reply_text, response_id
+
+        Raises:
+            OpenAIError: If message creation or run execution fails.
+        """
+        model = model if model else self._model
+        user_input = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": instructions},
+                    {
+                        "type": "input_image",
+                        "image_url": image_url,
+                    },
+                ],
+            },
+        ]
+
+        response = await self._client.responses.create(
+            model=model,
+            input=user_input,
+        )
+        return response.output_text, response.id
+
+    @openai_error_logger
     async def ask_chat(self, message: str, prompt: str = "You are helpful assistant") -> str:
         """
         Simple chat to ChatGPT

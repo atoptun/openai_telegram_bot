@@ -8,7 +8,7 @@ from telegram.ext import (
     MessageHandler,
     filters
 )
-from bot.commands import start, random, gpt, quiz, talk, lang
+from bot.commands import start, random, gpt, quiz, talk, lang, image_desc
 from bot.handlers.message_router import message_router, photo_router
 from bot.handlers.quiz_handler import handle_quiz_topic_selection
 from bot.handlers.talk_handler import handle_talk_person_selection
@@ -72,6 +72,7 @@ def main():
     app.add_handler(CommandHandler("gpt", gpt))
     app.add_handler(CommandHandler("talk", talk))
     app.add_handler(CommandHandler("quiz", quiz))
+    app.add_handler(CommandHandler("image_desc", image_desc))
 
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), message_router))
     app.add_handler(MessageHandler(filters.PHOTO, photo_router))

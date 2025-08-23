@@ -1,6 +1,7 @@
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from bot.handlers.image_desc_handler import image_description_handler
 from bot.handlers.lang_handler import handle_lang_conversation
 from bot.handlers.talk_handler import handle_talk_conversation
 from db.enums import SessionMode
@@ -48,14 +49,18 @@ async def message_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def photo_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
+    Routes incoming images based on the user's current session mode.
 
     Args:
-        update:
-        context:
-
-    Returns:
-
+        update (telegram.Update): The incoming update from the Telegram user.
+        context (telegram.ext.ContextTypes.DEFAULT_TYPE): Context containing user and bot data.
     """
     mode = context.user_data.get("mode")
-    photo = update.message.photo[-1]
-    file = await context.bot.get_file(photo.file_id)
+
+    match mode:
+        case SessionMode.IMAGE_DESC.value:
+            await image_description_handler(update, context)
+        case _:
+            await update.message.reply_text(
+                "Please select an option from the menu to begin."
+            )

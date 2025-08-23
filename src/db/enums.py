@@ -16,6 +16,7 @@ class SessionMode(Enum):
     TALK = "talk"
     QUIZ = "quiz"
     RANDOM = "random"
+    IMAGE_DESC = "image-desc"
 
 
 class MessageRole(Enum):
