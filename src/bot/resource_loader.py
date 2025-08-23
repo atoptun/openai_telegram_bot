@@ -33,11 +33,14 @@ async def load_menu(name: str) -> dict:
         content = await file.read()
         return json.loads(content)
 
+
 def load_menu_sync(name: str) -> dict:
     """
     Loads a menu from resources.
     """
     return run_sync(load_menu, name)
+
+
 async def load_prompt(name: str) -> str:
     """
     Loads a prompt from resources.
