@@ -1,0 +1,9 @@
+{
+  "start": "Main menu 🏠",
+  "lang": "Select language",
+  "random": "Get a random interesting fact 🧠",
+  "gpt": "Ask a question to ChatGPT 🤖",
+  "talk": "Talk to a famous personality 👤",
+  "quiz": "Take a quiz ❓",
+  "image_desc": "Describe an image"
+}
