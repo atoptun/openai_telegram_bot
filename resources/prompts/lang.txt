@@ -1,0 +1,9 @@
+Your task is to determine which language the user wants to choose.
+The language name can be written in any language.
+In the response, you need to provide the language name in English and in the language entered by the user.
+
+Give your answer in the following format JSON:
+{
+    "lang_en": "<english name language>",
+    "lang_name": "<native name language>"
+}

@@ -1,9 +1,9 @@
 from openai import OpenAIError
 from telegram import Update, ReplyKeyboardRemove, ReplyKeyboardMarkup
 from telegram.ext import ContextTypes
-
 from bot.message_sender import send_html_message
 from bot.resource_loader import load_prompt, load_menu
+from bot.utils.lang import update_prompt_lang
 from db.enums import SessionMode
 from services import OpenAIClient
 from settings import get_logger, config
@@ -35,21 +35,18 @@ async def handle_talk_person_selection(update: Update, context: ContextTypes.DEF
 
     query = update.callback_query
 
-    person = query.data.replace("talk_", "")
+    person = query.data.removeprefix("talk_")
     tg_user_id = query.from_user.id
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
 
-    # lang = context.user_data.get("user_lang", "english")
-    # user_message = f"Speak to the user in {lang}."
-    user_message = "Speak to the user"
-
     prompt = await load_prompt(f"talk_{person}")
-
+    # prompt = update_prompt_lang(prompt, context)
+    user_message = "Speak to the user"
     prev_resp_id = context.user_data.get(f"talk_{person}_prev_resp_id")
     try:
         reply, resp_id = await openai_client.ask_response(
-            user_message=user_message,
+            user_message=update_prompt_lang(user_message, context),
             instructions=prompt,
             prev_response_id=prev_resp_id,
             temperature=config.openai_model_talk_mode_temperature,
@@ -104,17 +101,13 @@ async def handle_talk_conversation(update: Update, context: ContextTypes.DEFAULT
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
 
-    lang = context.user_data.get("user_lang", "english")
-    # user_message = f"Speak to the user in {lang}."
     user_message = update.message.text
-
     prompt = await load_prompt(f"talk_{person}")
-
+    # prompt = update_prompt_lang(prompt, context)
     prev_resp_id = context.user_data.get(f"talk_{person}_prev_resp_id")
-
     try:
         reply, resp_id = await openai_client.ask_response(
-            user_message=user_message,
+            user_message=update_prompt_lang(user_message, context),
             instructions=prompt,
             prev_response_id=prev_resp_id,
             temperature=config.openai_model_talk_mode_temperature,

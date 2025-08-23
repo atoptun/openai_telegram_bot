@@ -4,6 +4,7 @@ from telegram.ext import ContextTypes
 
 from bot.message_sender import send_html_message
 from bot.resource_loader import load_prompt
+from bot.utils.lang import update_prompt_lang
 from bot.utils.openai_threads import get_or_create_thread_id
 from db.enums import SessionMode, MessageRole
 from db.repository import GptThreadRepository
@@ -41,18 +42,14 @@ async def gpt_message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     tg_user_id = update.effective_user.id
 
     prompt = await load_prompt("gpt")
+    # prompt = update_prompt_lang(prompt, context)
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
     prev_resp_id = context.user_data.get("gpt_prev_resp_id", None)
 
-    # thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
-    # thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
-    # await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
-
     try:
-        # assistant_id = config.ai_assistant_fact_spark_id
         reply, resp_id = await openai_client.ask_response(
-            user_message=user_message,
+            user_message=update_prompt_lang(user_message, context),
             instructions=prompt,
             prev_response_id=prev_resp_id,
             temperature=config.openai_model_gpt_mode_temperature,
@@ -62,8 +59,5 @@ async def gpt_message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
         await update.message.reply_text("Assistant failed to respond. Please try again later.")
         return
 
-    # await thread_repository.add_message(thread_id, role=MessageRole.ASSISTANT.value, content=reply)
-
     context.user_data["gpt_prev_resp_id"] = resp_id
-
     await send_html_message(update, context, reply)

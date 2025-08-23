@@ -2,8 +2,10 @@ import json
 from typing import Optional
 
 from openai import OpenAIError
+from telegram.ext import ContextTypes
 
 from bot.resource_loader import load_prompt
+from bot.utils.lang import update_prompt_lang
 from services import OpenAIClient
 from settings import get_logger
 
@@ -13,6 +15,7 @@ logger = get_logger(__name__)
 async def ask_quiz_with_retries(
     user_message: str,
     openai_client: OpenAIClient,
+    context: ContextTypes.DEFAULT_TYPE,
     max_attempts: int = 2,
     prev_resp_id: Optional[str] = None,
 ) -> tuple[str, list[dict], str]:
@@ -24,6 +27,7 @@ async def ask_quiz_with_retries(
     invalid response formats.
 
     Args:
+        context:
         prev_resp_id:
         assistant_id (str): The ID of the assistant to query.
         thread_id (str): The OpenAI thread ID associated with the user session.
@@ -39,10 +43,11 @@ async def ask_quiz_with_retries(
         RuntimeError: If all attempts fail due to API errors, invalid JSON, or incorrect data format.
     """
     prompt = await load_prompt("quiz")
+    # prompt = update_prompt_lang(prompt, context)
     for attempt in range(1, max_attempts + 1):
         try:
             response, resp_id = await openai_client.ask_response(
-                user_message=user_message,
+                user_message=update_prompt_lang(user_message, context),
                 instructions=prompt,
                 prev_response_id=prev_resp_id,
             )

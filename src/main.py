@@ -1,3 +1,4 @@
+from bot.handlers.lang_handler import handle_lang_selection
 from settings.config import config
 from telegram import Update
 from telegram.ext import (
@@ -7,8 +8,8 @@ from telegram.ext import (
     MessageHandler,
     filters
 )
-from bot.commands import start, random, gpt, quiz, talk
-from bot.handlers.message_router import message_router
+from bot.commands import start, random, gpt, quiz, talk, lang
+from bot.handlers.message_router import message_router, photo_router
 from bot.handlers.quiz_handler import handle_quiz_topic_selection
 from bot.handlers.talk_handler import handle_talk_person_selection
 from bot.resource_loader import load_menu, load_menu_sync
@@ -66,12 +67,14 @@ def main():
     # app.bot_data["thread_repository"] = thread_repository
 
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("lang", lang))
     app.add_handler(CommandHandler("random", random))
     app.add_handler(CommandHandler("gpt", gpt))
     app.add_handler(CommandHandler("talk", talk))
     app.add_handler(CommandHandler("quiz", quiz))
 
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), message_router))
+    app.add_handler(MessageHandler(filters.PHOTO, photo_router))
 
     app.add_handler(CallbackQueryHandler(start, pattern="^start$"))
     app.add_handler(CallbackQueryHandler(random, pattern="^random$"))
@@ -81,6 +84,11 @@ def main():
     list_people = "|".join([key for key in talk_people.keys()])
     app.add_handler(CallbackQueryHandler(handle_talk_person_selection, pattern=f"^talk_({list_people})$"))
     # app.add_handler(CallbackQueryHandler(handle_talk_person_selection, pattern=f"^talk_.*$"))
+
+    langs = load_menu_sync("lang")
+    lang_list = "|".join([str(key).removeprefix("lang_") for key in langs.keys()])
+    app.add_handler(CallbackQueryHandler(handle_lang_selection, pattern=f"^lang_({lang_list})$"))
+    # app.add_handler(CallbackQueryHandler(handle_lang_selection, pattern=f"^lang_.*$"))
 
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 

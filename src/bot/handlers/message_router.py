@@ -1,6 +1,7 @@
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from bot.handlers.lang_handler import handle_lang_conversation
 from bot.handlers.talk_handler import handle_talk_conversation
 from db.enums import SessionMode
 from bot.handlers.gpt_handler import gpt_message_handler
@@ -35,6 +36,8 @@ async def message_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await handle_quiz_answer(update, context)
         case SessionMode.TALK.value:
             await handle_talk_conversation(update, context)
+        case SessionMode.LANG.value:
+            await handle_lang_conversation(update, context)
         # TODO: add message in random mode
         # case SessionMode.RANDOM.value:
         #     await handle_random_answer(update, context)
@@ -42,3 +45,17 @@ async def message_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(
                 "Please select an option from the menu to begin."
             )
+
+async def photo_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+
+    Args:
+        update:
+        context:
+
+    Returns:
+
+    """
+    mode = context.user_data.get("mode")
+    photo = update.message.photo[-1]
+    file = await context.bot.get_file(photo.file_id)

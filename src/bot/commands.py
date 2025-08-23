@@ -1,16 +1,17 @@
 from openai import OpenAIError
 from telegram import Update
 from telegram.ext import ContextTypes
-
 from bot.keyboards import get_menu_buttons
 from bot.message_sender import send_html_message, send_image_bytes, show_menu
 from bot.resource_loader import load_message, load_image, load_menu, load_prompt
 from bot.utils.decorators import with_clean_keyboard
-from bot.utils.openai_threads import get_or_create_thread_id
+from bot.utils.lang import update_prompt_lang
 from db.enums import SessionMode, MessageRole
-from db.repository import GptThreadRepository
+# from bot.utils.openai_threads import get_or_create_thread_id
+# from db.repository import GptThreadRepository
 from services import OpenAIClient
 from settings import config, get_logger
+
 
 logger = get_logger(__name__)
 
@@ -36,10 +37,40 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     image_bytes = await load_image("main")
     menu_commands = await load_menu("main")
 
+    menu_list = "\n".join([ f"{index+1}. /{item[0]} -- {item[1]}" for index, item in enumerate(menu_commands.items())])
+    text += menu_list
+
     await send_image_bytes(update=update, context=context, image_bytes=image_bytes)
     await send_html_message(update=update, context=context, text=text)
     await show_menu(update=update, context=context, commands=menu_commands)
     update.callback_query and await update.callback_query.answer()
+
+
+@with_clean_keyboard
+async def lang(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Handles the /lang command
+
+    Args:
+        update (telegram.Update): The incoming update from the Telegram user.
+        context (telegram.ext.ContextTypes.DEFAULT_TYPE): Context object containing bot and user data.
+
+    Raises:
+        openai.OpenAIError: If the assistant fails to respond or run the completion.
+    """
+    intro = await load_message("lang")
+    image_bytes = await load_image("lang")
+    menu_commands = await load_menu("lang")
+
+    await send_image_bytes(update, context, image_bytes)
+    await send_html_message(update, context, intro)
+
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text="List of available languages:",
+        reply_markup=get_menu_buttons(menu_commands)
+    )
+    context.user_data["mode"] = SessionMode.LANG.value
 
 
 @with_clean_keyboard
@@ -63,29 +94,23 @@ async def random(update: Update, context: ContextTypes.DEFAULT_TYPE):
         - Creates a new OpenAI thread if one doesn't exist.
         - Resets context.user_data["mode"] to None.
     """
-    context.user_data["mode"] = None
+    context.user_data["mode"] = SessionMode.RANDOM.value
 
     intro = await load_message("random")
     prompt = await load_prompt("random")
+    # prompt = update_prompt_lang(prompt, context)
     image_bytes = await load_image("random")
     menu_commands = await load_menu("random")
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
     prev_resp_id = context.user_data.get("random_prev_resp_id", None)
-    # thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
 
     tg_user_id = update.effective_user.id
     mode = SessionMode.RANDOM.value
-
-    # thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
-
-    user_message = "Give me a random interesting technical fact."
-    # await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
-    # assistant_id = config.ai_assistant_random_facts_id
-
+    user_message = "Give me a random interesting fact. Don’t repeat any facts in this conversation."
     try:
         reply, resp_id = await openai_client.ask_response(
-            user_message=user_message,
+            user_message=update_prompt_lang(user_message, context),
             instructions=prompt,
             prev_response_id=prev_resp_id,
             temperature=config.openai_model_random_mode_temperature,
@@ -96,10 +121,7 @@ async def random(update: Update, context: ContextTypes.DEFAULT_TYPE):
         update.callback_query and await update.callback_query.answer()
         return
 
-    # await thread_repository.add_message(thread_id, role=MessageRole.ASSISTANT.value, content=reply)
-
     context.user_data["random_prev_resp_id"] = resp_id
-
     combined = f"{intro}\n\n{reply}"
 
     await send_image_bytes(update=update, context=context, image_bytes=image_bytes)
@@ -109,7 +131,6 @@ async def random(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text="Use the button below to return to the main menu:",
         reply_markup=get_menu_buttons(menu_commands)
     )
-
     update.callback_query and await update.callback_query.answer()
 
 
@@ -177,6 +198,7 @@ async def quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["mode"] = SessionMode.QUIZ.value
 
 
+@with_clean_keyboard
 async def talk(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Handles the /talk command and prepares the bot for talk mode.
@@ -207,5 +229,4 @@ async def talk(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
         reply_markup=get_menu_buttons(menu_commands)
     )
-
     context.user_data["mode"] = SessionMode.TALK.value

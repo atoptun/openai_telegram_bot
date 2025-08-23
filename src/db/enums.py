@@ -12,6 +12,7 @@ class SessionMode(Enum):
         RANDOM (str): Sends random technical trivia facts.
     """
     GPT = "gpt"
+    LANG = "lang"
     TALK = "talk"
     QUIZ = "quiz"
     RANDOM = "random"

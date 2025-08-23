@@ -3,6 +3,7 @@ from telegram.ext import ContextTypes
 
 from bot.keyboards import get_quiz_answer_keyboard, get_menu_buttons
 from bot.resource_loader import load_menu
+from bot.utils.lang import update_prompt_lang
 from bot.utils.openai_quiz import ask_quiz_with_retries
 from bot.utils.openai_threads import get_or_create_thread_id
 from bot.utils.quiz import (
@@ -47,24 +48,19 @@ async def handle_quiz_topic_selection(update: Update, context: ContextTypes.DEFA
 
     query = update.callback_query
 
-    topic = query.data.replace("quiz_", "")
+    topic = query.data.removeprefix("quiz_")
     tg_user_id = query.from_user.id
 
     openai_client: OpenAIClient = context.bot_data["openai_client"]
-    # thread_repository: GptThreadRepository = context.bot_data["thread_repository"]
-    # thread_id = await get_or_create_thread_id(tg_user_id, mode, thread_repository, openai_client)
-
     user_message = (f"Please generate a new unique set of 10 quiz questions on the topic: {topic}."
                     f" Do not repeat previous questions in this conversation.")
-
-    # await thread_repository.add_message(thread_id, role=MessageRole.USER.value, content=user_message)
-    # assistant_id = config.ai_assistant_quiz_master_id
-
+    prompt = update_prompt_lang("", context)
     prev_resp_id = context.user_data.get(f"quiz_{topic}_prev_resp_id")
     try:
         quiz_response, quiz_data, resp_id = await ask_quiz_with_retries(
             user_message=user_message,
             openai_client=openai_client,
+            context=context,
             prev_resp_id=prev_resp_id
         )
     except RuntimeError as e:
@@ -93,10 +89,6 @@ async def handle_quiz_topic_selection(update: Update, context: ContextTypes.DEFA
         text="Choose your answer:",
         reply_markup=get_quiz_answer_keyboard(options)
     )
-
-    # await thread_repository.add_message(
-    #     thread_id, role=MessageRole.ASSISTANT.value, content=quiz_response
-    # )
 
 
 async def handle_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -139,10 +131,6 @@ async def handle_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
     feedback, is_correct = evaluate_answer(user_answer, correct_answer)
     if is_correct:
         quiz_state["score"] += 1
-
-    # thread_repo: GptThreadRepository = context.bot_data["thread_repository"]
-    # thread_id = await thread_repo.get_thread_id(tg_user_id, SessionMode.QUIZ.value)
-    # await store_quiz_interaction(thread_repo, thread_id, user_answer, feedback)
 
     quiz_state["current"] += 1
     current_idx = quiz_state["current"]
