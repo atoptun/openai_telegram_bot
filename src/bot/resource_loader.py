@@ -38,12 +38,6 @@ def load_menu_sync(name: str) -> dict:
     Loads a menu from resources.
     """
     return run_sync(load_menu, name)
-    # path = config.path_to_menus / f"{name}.json"
-    # with aiofiles.open(path, encoding="utf-8") as file:
-    #     content = file.read()
-    #     return json.loads(content)
-
-
 async def load_prompt(name: str) -> str:
     """
     Loads a prompt from resources.
